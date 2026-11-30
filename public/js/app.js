@@ -151,6 +151,15 @@
     bindEvents();
     // Set today's date for timeline picker
     $('#timeline-date').value = todayStr();
+
+    // 音声認識後の自動リフレッシュ直後にトーストを表示
+    try {
+      const pendingToast = sessionStorage.getItem('brewery_pending_toast');
+      if (pendingToast) {
+        sessionStorage.removeItem('brewery_pending_toast');
+        showToast(pendingToast);
+      }
+    } catch (e) { /* ignore */ }
   }
 
   // ===== Navigation =====
@@ -2416,6 +2425,7 @@
 
     let voiceRecognition = null;
     let isVoiceListening = false;
+    let voiceUsedSpeechApi = false;
     let voiceModalOpen = false;
     let voiceSessionId = 0;
     let voiceCurrentAlts = [];
@@ -2545,6 +2555,7 @@
 
       // 重要: iOS Safariではユーザータップと完全に同期して start() を呼ぶ必要がある
       try {
+        voiceUsedSpeechApi = true;
         rec.start();
         return true;
       } catch (e) {
@@ -2555,13 +2566,19 @@
       }
     }
 
-    function closeVoiceModal() {
+    function closeVoiceModal(reloadIfUsed = false) {
       voiceModalOpen = false;
       voiceSessionId++;
       clearVoiceAutoTimer();
       teardownVoiceRecognition(false);
       $('#voice-modal').classList.add('hidden');
       $('#voice-pulse-wrap').classList.add('stopped');
+      // スマホブラウザのWeb Speech API 2回目無反応バグを回避するためセッションを自動リセット
+      if (reloadIfUsed && voiceUsedSpeechApi) {
+        setTimeout(() => {
+          window.location.reload();
+        }, 120);
+      }
     }
 
     async function executeVoiceSave() {
@@ -2575,7 +2592,8 @@
       voiceSubmitted = true;
       const cand = voiceSelectedCand;
       const meta = voiceParsedMeta || { coWorkers: null, startTime: nowTimeStr() };
-      closeVoiceModal();
+      const shouldResetVoiceSession = voiceUsedSpeechApi;
+      closeVoiceModal(false);
 
       try {
         const res = await API.createRecord(
@@ -2587,7 +2605,13 @@
           meta.startTime
         );
         if (res.success) {
-          showToast(`🎤 ${cand.category} - ${cand.subcategory} (${meta.startTime}〜)`);
+          const msg = `🎤 ${cand.category} - ${cand.subcategory} (${meta.startTime}〜)`;
+          if (shouldResetVoiceSession) {
+            try { sessionStorage.setItem('brewery_pending_toast', msg); } catch (e) { /* ignore */ }
+            window.location.reload();
+            return;
+          }
+          showToast(msg);
           checkCurrentWork();
         }
       } catch (e) {
@@ -2721,10 +2745,10 @@
       $('#btn-voice-record').addEventListener('click', openVoiceModal);
     }
     if ($('#btn-voice-cancel')) {
-      $('#btn-voice-cancel').addEventListener('click', closeVoiceModal);
+      $('#btn-voice-cancel').addEventListener('click', () => closeVoiceModal(true));
     }
     if ($('.voice-modal-backdrop')) {
-      $('.voice-modal-backdrop').addEventListener('click', closeVoiceModal);
+      $('.voice-modal-backdrop').addEventListener('click', () => closeVoiceModal(true));
     }
     if ($('#btn-voice-submit')) {
       $('#btn-voice-submit').addEventListener('click', () => {
