@@ -5,14 +5,14 @@
   // ===== Category Data (Korean Neon SVG Icons) =====
   const CATEGORIES = [
     {
-      name: 'ビール仕込み補助', icon: '🍺', colorClass: 'card-beer', color: '#ffe066',
+      name: 'ビール仕込み', icon: '🍺', colorClass: 'card-beer', color: '#ffe066',
       neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></svg>',
       items: ['麦芽粉砕', '麦芽粕取り', '麦芽受け入れ', '濾過', 'タンクのガス充填', '火入れ補助', 'タンク洗い補助']
     },
     {
       name: '日本酒仕込み', icon: '🍶', colorClass: 'card-sake', color: '#4ef2e0',
       neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4"/><path d="M9.5 3v3.5L6.5 11a5 5 0 0 0-.5 2.2V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-5.8a5 5 0 0 0-.5-2.2l-3-4.5V3"/><path d="M6.5 14h9"/><path d="M17.5 16h4l-.8 3.5a1.5 1.5 0 0 1-1.5 1.2h-.4a1.5 1.5 0 0 1-1.5-1.2L17.5 16Z"/></svg>',
-      items: ['洗米', '蒸し米', '引き込み', '盛り', '出麹', '仕込み', '掛け米']
+      items: ['洗米', '蒸し米', '引き込み', '盛り', '出麹', '仕込み', '掛け米', '上槽']
     },
     {
       name: '出荷対応', icon: '🚚', colorClass: 'card-ship', color: '#a3ff5c',
@@ -86,7 +86,8 @@
       if (!Array.isArray(orderNames)) return;
       const byName = new Map(CATEGORIES.map(c => [c.name, c]));
       const reordered = [];
-      orderNames.forEach(name => {
+      orderNames.forEach(rawName => {
+        const name = rawName === 'ビール仕込み補助' ? 'ビール仕込み' : rawName;
         if (byName.has(name)) {
           reordered.push(byName.get(name));
           byName.delete(name);
@@ -2196,39 +2197,39 @@
     }
 
     const VOICE_RULES = [
-      // ビール仕込み補助
+      // ビール仕込み
       {
-        category: 'ビール仕込み補助', subcategory: '麦芽粉砕', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: '麦芽粉砕', color: '#ffe066',
         keys: ['麦芽粉砕', 'ばくがふんさい', '粉砕', 'ふんさい', 'もるとふんさい', 'ばくがをくだく', 'ばくがのふんさい', '爆画粉砕', '麦が粉砕'],
         combos: [[['麦芽', 'ばくが', 'もると', '麦'], ['粉砕', 'ふんさい', '砕', 'くだ', '挽', 'ひく']]]
       },
       {
-        category: 'ビール仕込み補助', subcategory: '麦芽粕取り', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: '麦芽粕取り', color: '#ffe066',
         keys: ['麦芽粕取り', '麦芽かす取り', 'かす取り', '粕取り', 'かすとり', '麦芽粕', 'ばくがかす', 'かすだし', '粕出し', 'かすふくろ', '粕袋'],
         combos: [[['麦芽', 'ばくが', 'もると', 'かす', '粕'], ['取', 'と', '出', 'だ', '袋', '片付']]]
       },
       {
-        category: 'ビール仕込み補助', subcategory: '麦芽受け入れ', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: '麦芽受け入れ', color: '#ffe066',
         keys: ['麦芽受け入れ', '麦芽受入', '受け入れ', '受入', 'うけいれ', 'ばくががとどく', '麦芽到着'],
         combos: [[['麦芽', 'ばくが', 'もると'], ['受', 'うけ', '入', '届', '搬入', '納品']]]
       },
       {
-        category: 'ビール仕込み補助', subcategory: '濾過', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: '濾過', color: '#ffe066',
         keys: ['濾過', 'ろか', 'ふぃるた', 'ろかさぎょう', '廊下', 'ろうか', '濾過機'],
         combos: [[['びーる', 'ビール', 'さけ', '酒', 'たんく'], ['ろか', '濾過', 'ふぃるた', 'こす']]]
       },
       {
-        category: 'ビール仕込み補助', subcategory: 'タンクのガス充填', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: 'タンクのガス充填', color: '#ffe066',
         keys: ['タンクのガス充填', 'ガス充填', 'がすじゅうてん', '炭酸ガス', '二酸化炭素', 'がすいれ', 'ガス入れ', 'がすをいれ', 'ガスを入れ'],
         combos: [[['たんく', 'タンク', 'がす', 'ガス', '炭酸'], ['充填', 'じゅうてん', 'いれ', '入れ', '補充']]]
       },
       {
-        category: 'ビール仕込み補助', subcategory: '火入れ補助', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: '火入れ補助', color: '#ffe066',
         keys: ['火入れ補助', '火入れ', 'ひいれ', 'ひいれほじょ', '日入れ', '殺菌', 'ぱすとらい'],
         combos: [[['火', 'ひ', '日'], ['いれ', '入れ']]]
       },
       {
-        category: 'ビール仕込み補助', subcategory: 'タンク洗い補助', color: '#f5c542',
+        category: 'ビール仕込み', subcategory: 'タンク洗い補助', color: '#ffe066',
         keys: ['タンク洗い補助', 'タンク洗い', 'タンク洗浄', 'たんくあらい', 'タンク洗', 'たんくせんじょう', 'たんくそうじ', 'タンク掃除'],
         combos: [[['たんく', 'タンク'], ['あら', '洗', '洗浄', 'せんじょう', 'そうじ', '掃除', 'きれい']]]
       },
@@ -2265,9 +2266,14 @@
         combos: [[['日本酒', 'にほんしゅ', 'もろみ', 'きもと', 'もと'], ['しこ', '仕込']]]
       },
       {
-        category: '日本酒仕込み', subcategory: '掛け米', color: '#4db6ac',
+        category: '日本酒仕込み', subcategory: '掛け米', color: '#4ef2e0',
         keys: ['掛け米', 'かけまい', '掛米', 'かけ枚', '賭け米', '欠け米', 'かけまいさぎょう'],
         combos: [[['かけ', '掛け', '掛'], ['まい', '米', 'こめ']]]
+      },
+      {
+        category: '日本酒仕込み', subcategory: '上槽', color: '#4ef2e0',
+        keys: ['上槽', 'じょうそう', '上層', '情操', '上そう', '搾り', 'しぼり', 'しぼる', 'ヤブタ', 'やぶた', '薮田'],
+        combos: [[['もろみ', 'さけ', '酒', '日本酒'], ['しぼ', '搾', '絞']]]
       },
 
       // 出荷対応
