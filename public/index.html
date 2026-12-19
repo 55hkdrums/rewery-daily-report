@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261219b">
+  <link rel="stylesheet" href="css/style.css?v=20261219c">
 </head>
 <body>
   <div id="app">
@@ -55,6 +55,16 @@
           <!-- JSで動的生成 -->
         </div>
       </div>
+      <!-- 音声認識の誤字・未登録用語リマインド -->
+      <div id="voice-pending-section" class="voice-pending-section hidden">
+        <div class="voice-pending-header">
+          <span class="voice-pending-title">🧠 音声誤字・用語登録待ち (<span id="voice-pending-count">0</span>件)</span>
+          <button id="btn-voice-dict-manual-top" class="voice-pending-add-btn" type="button">＋ 手動登録</button>
+        </div>
+        <div id="voice-pending-list" class="voice-pending-list">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
       <div id="reorder-bar" class="reorder-bar hidden">
         <span class="reorder-bar-text">🔀 ドラッグして順番を変更</span>
         <button id="btn-reorder-done" class="reorder-done-btn" type="button">✓ 完了</button>
@@ -62,10 +72,16 @@
       <div class="category-grid" id="category-grid">
         <!-- JSで動的生成 -->
       </div>
-      <button id="btn-voice-record" class="voice-record-btn" type="button">
-        <span class="voice-mic-icon">🎤</span>
-        <span class="voice-btn-text">音声でワンプッシュ記録</span>
-      </button>
+      <div class="voice-action-row">
+        <button id="btn-voice-record" class="voice-record-btn" type="button">
+          <span class="voice-mic-icon">🎤</span>
+          <span class="voice-btn-text">音声でワンプッシュ記録</span>
+        </button>
+        <button id="btn-open-voice-dict" class="voice-dict-open-btn" type="button" aria-label="用語登録・管理">
+          <span class="voice-dict-open-icon">🧠</span>
+          <span class="voice-dict-open-label">用語登録</span>
+        </button>
+      </div>
       <div class="bottom-actions">
         <button id="btn-timeline" class="action-btn timeline-btn">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -404,7 +420,10 @@
           <div class="voice-detected-label">判別結果（タップで変更可）</div>
           <div id="voice-candidates" class="voice-candidates"></div>
           <div id="voice-meta-info" class="voice-meta-info"></div>
-          <button id="btn-voice-learn-open" class="voice-learn-open-btn" type="button">🧠 違う項目？この言葉を学習させる</button>
+          <div class="voice-learn-action-row">
+            <button id="btn-voice-defer-learn" class="voice-defer-btn" type="button">📌 あとで用語登録（今すぐ記録）</button>
+            <button id="btn-voice-learn-open" class="voice-learn-open-btn" type="button">🧠 今すぐ学習</button>
+          </div>
         </div>
         <div id="voice-learn-panel" class="voice-learn-panel hidden">
           <div class="voice-learn-title">🧠 用語を学習（次回から最優先で判別）</div>
@@ -431,14 +450,41 @@
       </div>
     </div>
 
+    <!-- 手動用語登録・管理モーダル -->
+    <div id="voice-dict-modal" class="modal hidden">
+      <div class="modal-backdrop voice-dict-modal-backdrop"></div>
+      <div class="modal-content modal-content-scroll">
+        <h3 class="modal-title" id="voice-dict-modal-title">🧠 音声用語の手動登録・管理</h3>
+        <input type="hidden" id="manual-learn-pending-id">
+        <div class="modal-field">
+          <label for="manual-learn-phrase">認識される言葉（誤字・専門用語）</label>
+          <input type="text" id="manual-learn-phrase" class="time-input" placeholder="例: 1000枚、で工事、ヤブタ など" style="font-size:0.95rem;">
+        </div>
+        <div class="modal-field">
+          <label for="manual-learn-target">誘導先の項目</label>
+          <select id="manual-learn-target" class="voice-learn-select" style="padding:11px 12px; font-size:0.92rem;"></select>
+        </div>
+        <div class="modal-field">
+          <label for="manual-learn-correct">正しい表記（任意・メモを自動修正）</label>
+          <input type="text" id="manual-learn-correct" class="time-input" placeholder="例: 洗米（空欄でもOK）" style="font-size:0.95rem;">
+        </div>
+        <div class="modal-actions" style="margin-top: 12px; margin-bottom: 18px;">
+          <button id="btn-manual-dict-close" class="modal-btn cancel" type="button">閉じる</button>
+          <button id="btn-manual-dict-save" class="modal-btn save" type="button">💾 用語を登録</button>
+        </div>
+        <div class="manual-dict-section-title">📖 登録済みの用語 (<span id="manual-dict-count">0</span>件)</div>
+        <div id="manual-dict-list" class="voice-dict-list" style="max-height: 220px;"></div>
+      </div>
+    </div>
+
     <!-- 記録成功トースト -->
     <div id="toast" class="toast hidden">
       <span id="toast-message"></span>
     </div>
   </div>
 
-  <script src="js/api.js?v=20261219b"></script>
-  <script src="js/charts.js?v=20261219b"></script>
-  <script src="js/app.js?v=20261219b"></script>
+  <script src="js/api.js?v=20261219c"></script>
+  <script src="js/charts.js?v=20261219c"></script>
+  <script src="js/app.js?v=20261219c"></script>
 </body>
 </html>
