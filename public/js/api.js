@@ -115,6 +115,14 @@ const API = {
     return this.request('POST', '/api/settings/voice-dict', { items });
   },
 
+  getVoicePending() {
+    return this.request('GET', '/api/settings/voice-pending');
+  },
+
+  saveVoicePending(items) {
+    return this.request('POST', '/api/settings/voice-pending', { items });
+  },
+
   getReleases() {
     return this.request('GET', '/api/releases');
   },
