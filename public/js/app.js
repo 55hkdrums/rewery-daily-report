@@ -2,18 +2,21 @@
 (function () {
   'use strict';
 
-  // ===== Category Data =====
+  // ===== Category Data (Korean Neon SVG Icons) =====
   const CATEGORIES = [
     {
-      name: 'ビール仕込み補助', icon: '🍺', colorClass: 'card-beer', color: '#f5c542',
+      name: 'ビール仕込み補助', icon: '🍺', colorClass: 'card-beer', color: '#ffe066',
+      neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></svg>',
       items: ['麦芽粉砕', '麦芽粕取り', '麦芽受け入れ', '濾過', 'タンクのガス充填', '火入れ補助', 'タンク洗い補助']
     },
     {
-      name: '日本酒仕込み', icon: '🍶', colorClass: 'card-sake', color: '#4db6ac',
+      name: '日本酒仕込み', icon: '🍶', colorClass: 'card-sake', color: '#4ef2e0',
+      neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h4"/><path d="M9.5 3v3.5L6.5 11a5 5 0 0 0-.5 2.2V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-5.8a5 5 0 0 0-.5-2.2l-3-4.5V3"/><path d="M6.5 14h9"/><path d="M17.5 16h4l-.8 3.5a1.5 1.5 0 0 1-1.5 1.2h-.4a1.5 1.5 0 0 1-1.5-1.2L17.5 16Z"/></svg>',
       items: ['洗米', '蒸し米', '引き込み', '盛り', '出麹', '仕込み', '掛け米']
     },
     {
-      name: '出荷対応', icon: '🚚', colorClass: 'card-ship', color: '#8bc34a',
+      name: '出荷対応', icon: '🚚', colorClass: 'card-ship', color: '#a3ff5c',
+      neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
       items: [
         '朝一出荷対応',
         {
@@ -25,17 +28,20 @@
       hasNoteInput: true
     },
     {
-      name: '在庫作り', icon: '📦', colorClass: 'card-label', color: '#9e9e9e',
+      name: '在庫作り', icon: '📦', colorClass: 'card-label', color: '#c792ff',
+      neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.7 4.73a2 2 0 0 0 2 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></svg>',
       items: ['ラベル貼り', '箱詰め作業', 'その他'],
       hasNoteInput: true
     },
     {
-      name: '詰め作業', icon: '🫙', colorClass: 'card-fill', color: '#42a5f5',
+      name: '詰め作業', icon: '🫙', colorClass: 'card-fill', color: '#5ce1ff',
+      neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v4l-3 3.5V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9.5L14 6V2"/><path d="M7 13h10"/><circle cx="12" cy="16.5" r="1.5"/></svg>',
       items: ['缶ビール', '瓶ビール', 'ビールPET', '日本酒'],
       hasNoteInput: true
     },
     {
-      name: 'その他共通', icon: '📋', colorClass: 'card-other', color: '#e0e0e0',
+      name: 'その他共通', icon: '📋', colorClass: 'card-other', color: '#ff7eb6',
+      neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>',
       items: ['会議・打ち合わせ', '休憩', '売店', '事務関係', '資料作成', '運搬', 'その他']
     }
   ];
@@ -246,7 +252,7 @@
     const grid = $('#category-grid');
     grid.innerHTML = CATEGORIES.map((cat, i) => `
       <button class="category-card ${cat.colorClass}" data-index="${i}" id="cat-${i}">
-        <span class="card-icon">${cat.icon}</span>
+        <span class="card-icon neon-icon-badge">${cat.neonSvg || cat.icon}</span>
         <span class="card-label">${cat.name}</span>
       </button>
     `).join('');
