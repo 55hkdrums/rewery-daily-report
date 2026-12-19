@@ -2391,14 +2391,13 @@
       return found.length > 0 ? found.join(', ') : null;
     }
 
-    // ===== Voice Custom Dictionary (User Learning) =====
+    // ===== Voice Custom Dictionary & Pending Terms (User Learning) =====
     const VOICE_DICT_LOCAL_KEY = 'brewery_voice_custom_dict_v1';
+    const VOICE_PENDING_LOCAL_KEY = 'brewery_voice_pending_terms_v1';
     let customVoiceDict = [];
+    let voicePendingTerms = [];
 
-    function updateVoiceDictUI() {
-      const countEl = $('#voice-dict-count');
-      if (countEl) countEl.textContent = String(customVoiceDict.length);
-      const listEl = $('#voice-dict-list');
+    function renderVoiceDictListInto(listEl) {
       if (!listEl) return;
       if (customVoiceDict.length === 0) {
         listEl.innerHTML = '<div class="voice-dict-item"><span class="voice-dict-item-text" style="color:var(--text-muted)">まだ学習済みの用語はありません</span></div>';
@@ -2416,6 +2415,38 @@
           </div>
         `;
       }).join('');
+    }
+
+    function updateVoiceDictUI() {
+      const countEl = $('#voice-dict-count');
+      if (countEl) countEl.textContent = String(customVoiceDict.length);
+      const manualCountEl = $('#manual-dict-count');
+      if (manualCountEl) manualCountEl.textContent = String(customVoiceDict.length);
+      renderVoiceDictListInto($('#voice-dict-list'));
+      renderVoiceDictListInto($('#manual-dict-list'));
+    }
+
+    function renderVoicePendingSection() {
+      const section = $('#voice-pending-section');
+      const list = $('#voice-pending-list');
+      const countEl = $('#voice-pending-count');
+      if (!section || !list) return;
+      if (countEl) countEl.textContent = String(voicePendingTerms.length);
+      if (voicePendingTerms.length === 0) {
+        section.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+      section.classList.remove('hidden');
+      list.innerHTML = voicePendingTerms.map(item => `
+        <div class="voice-pending-card" data-pending-id="${item.id}">
+          <div class="voice-pending-card-info">
+            <div class="voice-pending-phrase">「${item.phrase}」</div>
+            <div class="voice-pending-sub">👆 タップして正しい項目を登録${item.time ? `（${item.time}）` : ''}</div>
+          </div>
+          <button type="button" class="voice-pending-dismiss" data-dismiss-id="${item.id}" aria-label="消去">✕</button>
+        </div>
+      `).join('');
     }
 
     async function loadCustomVoiceDict() {
@@ -2437,6 +2468,25 @@
       } catch (e) { /* offline or silent */ }
     }
 
+    async function loadVoicePendingTerms() {
+      try {
+        const localRaw = localStorage.getItem(VOICE_PENDING_LOCAL_KEY);
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (Array.isArray(parsed)) voicePendingTerms = parsed;
+        }
+      } catch (e) { /* ignore */ }
+      renderVoicePendingSection();
+      try {
+        const res = await API.getVoicePending();
+        if (res && res.success && Array.isArray(res.items)) {
+          voicePendingTerms = res.items;
+          try { localStorage.setItem(VOICE_PENDING_LOCAL_KEY, JSON.stringify(voicePendingTerms)); } catch (e) { /* ignore */ }
+          renderVoicePendingSection();
+        }
+      } catch (e) { /* offline or silent */ }
+    }
+
     async function saveCustomVoiceDict(items) {
       customVoiceDict = items;
       try { localStorage.setItem(VOICE_DICT_LOCAL_KEY, JSON.stringify(customVoiceDict)); } catch (e) { /* ignore */ }
@@ -2446,8 +2496,17 @@
       } catch (e) { /* silent */ }
     }
 
-    function populateVoiceLearnTargets() {
-      const sel = $('#voice-learn-target');
+    async function saveVoicePendingTerms(items) {
+      voicePendingTerms = items;
+      try { localStorage.setItem(VOICE_PENDING_LOCAL_KEY, JSON.stringify(voicePendingTerms)); } catch (e) { /* ignore */ }
+      renderVoicePendingSection();
+      try {
+        await API.saveVoicePending(voicePendingTerms);
+      } catch (e) { /* silent */ }
+    }
+
+    function populateVoiceLearnTargets(selectEl) {
+      const sel = selectEl || $('#voice-learn-target');
       if (!sel) return;
       const opts = [];
       CATEGORIES.forEach(cat => {
@@ -2460,7 +2519,30 @@
       sel.innerHTML = opts.join('');
     }
 
+    function openManualVoiceDictModal(prefillPhrase = '', pendingId = '') {
+      populateVoiceLearnTargets($('#manual-learn-target'));
+      if ($('#manual-learn-pending-id')) $('#manual-learn-pending-id').value = pendingId || '';
+      if ($('#manual-learn-phrase')) $('#manual-learn-phrase').value = prefillPhrase || '';
+      if ($('#manual-learn-correct')) $('#manual-learn-correct').value = '';
+      if ($('#voice-dict-modal-title')) {
+        $('#voice-dict-modal-title').textContent = prefillPhrase
+          ? '🧠 誤字・未登録用語の修正登録'
+          : '🧠 音声用語の手動登録・管理';
+      }
+      updateVoiceDictUI();
+      if ($('#voice-dict-modal')) $('#voice-dict-modal').classList.remove('hidden');
+      setTimeout(() => {
+        if (prefillPhrase && $('#manual-learn-target')) $('#manual-learn-target').focus();
+        else if ($('#manual-learn-phrase')) $('#manual-learn-phrase').focus();
+      }, 100);
+    }
+
+    function closeManualVoiceDictModal() {
+      if ($('#voice-dict-modal')) $('#voice-dict-modal').classList.add('hidden');
+    }
+
     loadCustomVoiceDict();
+    loadVoicePendingTerms();
 
     function rankVoiceCandidates(texts) {
       const altList = Array.isArray(texts) ? texts : [texts];
@@ -2909,6 +2991,117 @@
         } else {
           $('#voice-result-panel').classList.add('hidden');
         }
+      });
+    }
+
+    // 「📌 あとで用語登録（今すぐ記録）」ボタン
+    if ($('#btn-voice-defer-learn')) {
+      $('#btn-voice-defer-learn').addEventListener('click', async () => {
+        clearVoiceAutoTimer();
+        const fallbackVal = $('#voice-fallback-input') ? $('#voice-fallback-input').value.trim() : '';
+        const phrase = fallbackVal || (voiceCurrentAlts[0] || '').trim();
+        if (phrase) {
+          const normPhrase = normalizeVoiceText(phrase);
+          const filtered = voicePendingTerms.filter(p => normalizeVoiceText(p.phrase) !== normPhrase);
+          const newPending = {
+            id: String(Date.now()),
+            phrase,
+            time: nowTimeStr()
+          };
+          await saveVoicePendingTerms([newPending, ...filtered]);
+          showToast('📌 「あとで用語登録」に追加しました');
+        }
+        if (!voiceSelectedCand && phrase) {
+          showVoiceCandidates([phrase], false);
+        }
+        executeVoiceSave();
+      });
+    }
+
+    // メイン画面の「🧠 用語登録」ボタン＆リマインドカード操作
+    if ($('#btn-open-voice-dict')) {
+      $('#btn-open-voice-dict').addEventListener('click', () => openManualVoiceDictModal('', ''));
+    }
+    if ($('#btn-voice-dict-manual-top')) {
+      $('#btn-voice-dict-manual-top').addEventListener('click', () => openManualVoiceDictModal('', ''));
+    }
+    if ($('#voice-pending-list')) {
+      $('#voice-pending-list').addEventListener('click', async (e) => {
+        const dismissBtn = e.target.closest('.voice-pending-dismiss');
+        if (dismissBtn) {
+          e.stopPropagation();
+          const id = dismissBtn.dataset.dismissId;
+          await saveVoicePendingTerms(voicePendingTerms.filter(p => String(p.id) !== String(id)));
+          showToast('未登録リストから消去しました');
+          return;
+        }
+        const card = e.target.closest('.voice-pending-card');
+        if (card) {
+          const id = card.dataset.pendingId;
+          const target = voicePendingTerms.find(p => String(p.id) === String(id));
+          if (target) openManualVoiceDictModal(target.phrase, target.id);
+        }
+      });
+    }
+    if ($('#btn-manual-dict-close')) {
+      $('#btn-manual-dict-close').addEventListener('click', closeManualVoiceDictModal);
+    }
+    if ($('.voice-dict-modal-backdrop')) {
+      $('.voice-dict-modal-backdrop').addEventListener('click', closeManualVoiceDictModal);
+    }
+    if ($('#btn-manual-dict-save')) {
+      $('#btn-manual-dict-save').addEventListener('click', async () => {
+        const phrase = $('#manual-learn-phrase') ? $('#manual-learn-phrase').value.trim() : '';
+        const targetRaw = $('#manual-learn-target') ? $('#manual-learn-target').value : '';
+        const correctText = $('#manual-learn-correct') ? $('#manual-learn-correct').value.trim() : '';
+        const pendingId = $('#manual-learn-pending-id') ? $('#manual-learn-pending-id').value : '';
+        if (!phrase) {
+          showToast('登録する言葉を入力してください');
+          return;
+        }
+        let target;
+        try {
+          target = JSON.parse(targetRaw);
+        } catch (e) {
+          showToast('誘導先の項目を選択してください');
+          return;
+        }
+        const normPhrase = normalizeVoiceText(phrase);
+        const filtered = customVoiceDict.filter(item => normalizeVoiceText(item.phrase) !== normPhrase);
+        const newEntry = {
+          phrase,
+          category: target.category,
+          subcategory: target.subcategory,
+          color: target.color,
+          correctText
+        };
+        await saveCustomVoiceDict([newEntry, ...filtered]);
+
+        // 未登録リマインドリストに該当項目があれば自動消去
+        const nextPending = voicePendingTerms.filter(p => {
+          if (pendingId && String(p.id) === String(pendingId)) return false;
+          if (normalizeVoiceText(p.phrase) === normPhrase) return false;
+          return true;
+        });
+        if (nextPending.length !== voicePendingTerms.length) {
+          await saveVoicePendingTerms(nextPending);
+        }
+
+        if ($('#manual-learn-phrase')) $('#manual-learn-phrase').value = '';
+        if ($('#manual-learn-correct')) $('#manual-learn-correct').value = '';
+        if ($('#manual-learn-pending-id')) $('#manual-learn-pending-id').value = '';
+        showToast(`🧠 「${phrase}」を登録しました！`);
+      });
+    }
+    if ($('#manual-dict-list')) {
+      $('#manual-dict-list').addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('.voice-dict-del-btn');
+        if (!delBtn) return;
+        const idx = parseInt(delBtn.dataset.dictIdx, 10);
+        if (isNaN(idx)) return;
+        const nextList = customVoiceDict.filter((_, i) => i !== idx);
+        await saveCustomVoiceDict(nextList);
+        showToast('学習済み用語を削除しました');
       });
     }
 
