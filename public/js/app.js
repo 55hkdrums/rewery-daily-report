@@ -2391,6 +2391,77 @@
       return found.length > 0 ? found.join(', ') : null;
     }
 
+    // ===== Voice Custom Dictionary (User Learning) =====
+    const VOICE_DICT_LOCAL_KEY = 'brewery_voice_custom_dict_v1';
+    let customVoiceDict = [];
+
+    function updateVoiceDictUI() {
+      const countEl = $('#voice-dict-count');
+      if (countEl) countEl.textContent = String(customVoiceDict.length);
+      const listEl = $('#voice-dict-list');
+      if (!listEl) return;
+      if (customVoiceDict.length === 0) {
+        listEl.innerHTML = '<div class="voice-dict-item"><span class="voice-dict-item-text" style="color:var(--text-muted)">まだ学習済みの用語はありません</span></div>';
+        return;
+      }
+      listEl.innerHTML = customVoiceDict.map((item, idx) => {
+        const replaceInfo = item.correctText ? `（メモ表記→ ${item.correctText}）` : '';
+        return `
+          <div class="voice-dict-item">
+            <div class="voice-dict-item-text">
+              <strong>「${item.phrase}」</strong> → ${item.category} - ${item.subcategory}
+              ${replaceInfo ? `<span class="voice-dict-item-sub">${replaceInfo}</span>` : ''}
+            </div>
+            <button type="button" class="voice-dict-del-btn" data-dict-idx="${idx}">削除</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadCustomVoiceDict() {
+      try {
+        const localRaw = localStorage.getItem(VOICE_DICT_LOCAL_KEY);
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (Array.isArray(parsed)) customVoiceDict = parsed;
+        }
+      } catch (e) { /* ignore */ }
+      updateVoiceDictUI();
+      try {
+        const res = await API.getVoiceDict();
+        if (res && res.success && Array.isArray(res.items)) {
+          customVoiceDict = res.items;
+          try { localStorage.setItem(VOICE_DICT_LOCAL_KEY, JSON.stringify(customVoiceDict)); } catch (e) { /* ignore */ }
+          updateVoiceDictUI();
+        }
+      } catch (e) { /* offline or silent */ }
+    }
+
+    async function saveCustomVoiceDict(items) {
+      customVoiceDict = items;
+      try { localStorage.setItem(VOICE_DICT_LOCAL_KEY, JSON.stringify(customVoiceDict)); } catch (e) { /* ignore */ }
+      updateVoiceDictUI();
+      try {
+        await API.saveVoiceDict(customVoiceDict);
+      } catch (e) { /* silent */ }
+    }
+
+    function populateVoiceLearnTargets() {
+      const sel = $('#voice-learn-target');
+      if (!sel) return;
+      const opts = [];
+      CATEGORIES.forEach(cat => {
+        cat.items.forEach(item => {
+          const label = typeof item === 'string' ? item : item.name;
+          const val = JSON.stringify({ category: cat.name, subcategory: label, color: cat.color });
+          opts.push(`<option value='${val.replace(/'/g, '&#39;')}'>${cat.icon} ${cat.name} - ${label}</option>`);
+        });
+      });
+      sel.innerHTML = opts.join('');
+    }
+
+    loadCustomVoiceDict();
+
     function rankVoiceCandidates(texts) {
       const altList = Array.isArray(texts) ? texts : [texts];
       const primaryText = (altList[0] || '').trim();
@@ -2409,6 +2480,36 @@
       });
 
       const scored = [];
+
+      // 1) ユーザー学習済み用語辞書を最優先で評価（スコア 300+）
+      customVoiceDict.forEach(entry => {
+        const nk = normalizeVoiceText(entry.phrase);
+        if (!nk) return;
+        let hitIdx = -1;
+        for (let idx = 0; idx < allNorm.length; idx++) {
+          if (allNorm[idx].includes(nk)) {
+            hitIdx = idx;
+            break;
+          }
+        }
+        if (hitIdx !== -1) {
+          let sub = entry.subcategory;
+          if (sub === '県販・個人出荷対応' && matchedAreas.length > 0) {
+            sub = `県販・個人出荷対応 - ${matchedAreas.join(', ')}`;
+          }
+          scored.push({
+            category: entry.category,
+            subcategory: sub,
+            color: entry.color || '#e0e0e0',
+            score: 300 + nk.length * 10 - hitIdx * 5,
+            isLearned: true,
+            learnedPhrase: entry.phrase,
+            correctText: entry.correctText || ''
+          });
+        }
+      });
+
+      // 2) 標準ルールマッチング
       VOICE_RULES.forEach(rule => {
         let score = 0;
         // キーワード一致（文字数に応じた重み）
@@ -2644,10 +2745,18 @@
     async function executeVoiceSave() {
       if (voiceSubmitted || !voiceSelectedCand) return;
       const fallbackVal = $('#voice-fallback-input') ? $('#voice-fallback-input').value.trim() : '';
-      const rawText = fallbackVal || (voiceCurrentAlts[0] || '').trim();
+      let rawText = fallbackVal || (voiceCurrentAlts[0] || '').trim();
       if (!rawText) {
         showToast('音声または文字が入力されていません');
         return;
+      }
+      // 学習辞書の正しい表記が設定されていればメモ内の誤変換語を自動置換
+      if (voiceSelectedCand.correctText && voiceSelectedCand.learnedPhrase) {
+        if (rawText.includes(voiceSelectedCand.learnedPhrase)) {
+          rawText = rawText.split(voiceSelectedCand.learnedPhrase).join(voiceSelectedCand.correctText);
+        } else if (rawText === voiceSelectedCand.learnedPhrase) {
+          rawText = voiceSelectedCand.correctText;
+        }
       }
       voiceSubmitted = true;
       const cand = voiceSelectedCand;
@@ -2693,7 +2802,7 @@
       candWrap.innerHTML = parsed.candidates.map((c, idx) => `
         <button type="button" class="voice-cand-btn${idx === 0 ? ' active' : ''}" data-cand-idx="${idx}">
           <span class="voice-cand-dot" style="background:${c.color}"></span>
-          <span>${c.category} - ${c.subcategory}</span>
+          <span>${c.isLearned ? '🧠 ' : ''}${c.category} - ${c.subcategory}</span>
         </button>
       `).join('');
 
@@ -2756,6 +2865,8 @@
       boxEl.textContent = '例：「洗米始めます」「タンクの中を洗います」「長野と松本に出荷」';
       boxEl.classList.remove('has-text');
       resultPanel.classList.add('hidden');
+      if ($('#voice-learn-panel')) $('#voice-learn-panel').classList.add('hidden');
+      if ($('#voice-dict-list')) $('#voice-dict-list').classList.add('hidden');
       fallbackInput.value = '';
       submitBtn.textContent = '登録する';
       modal.classList.remove('hidden');
@@ -2798,6 +2909,82 @@
         } else {
           $('#voice-result-panel').classList.add('hidden');
         }
+      });
+    }
+
+    // 用語学習パネルの開閉・保存・辞書削除イベント
+    if ($('#btn-voice-learn-open')) {
+      $('#btn-voice-learn-open').addEventListener('click', () => {
+        clearVoiceAutoTimer();
+        teardownVoiceRecognition(false);
+        $('#voice-pulse-wrap').classList.add('stopped');
+        $('#voice-status-text').textContent = '用語を学習させてください';
+        populateVoiceLearnTargets();
+        const fallbackVal = $('#voice-fallback-input') ? $('#voice-fallback-input').value.trim() : '';
+        const currentPhrase = fallbackVal || (voiceCurrentAlts[0] || '').trim();
+        if ($('#voice-learn-phrase')) $('#voice-learn-phrase').value = currentPhrase;
+        if ($('#voice-learn-correct')) $('#voice-learn-correct').value = '';
+        if ($('#voice-learn-panel')) $('#voice-learn-panel').classList.remove('hidden');
+      });
+    }
+
+    if ($('#btn-voice-learn-save')) {
+      $('#btn-voice-learn-save').addEventListener('click', async () => {
+        clearVoiceAutoTimer();
+        const phrase = $('#voice-learn-phrase') ? $('#voice-learn-phrase').value.trim() : '';
+        const targetRaw = $('#voice-learn-target') ? $('#voice-learn-target').value : '';
+        const correctText = $('#voice-learn-correct') ? $('#voice-learn-correct').value.trim() : '';
+        if (!phrase) {
+          showToast('学習する言葉を入力してください');
+          return;
+        }
+        let target;
+        try {
+          target = JSON.parse(targetRaw);
+        } catch (e) {
+          showToast('誘導先の項目を選択してください');
+          return;
+        }
+        const normPhrase = normalizeVoiceText(phrase);
+        const filtered = customVoiceDict.filter(item => normalizeVoiceText(item.phrase) !== normPhrase);
+        const newEntry = {
+          phrase,
+          category: target.category,
+          subcategory: target.subcategory,
+          color: target.color,
+          correctText
+        };
+        await saveCustomVoiceDict([newEntry, ...filtered]);
+        voiceSelectedCand = {
+          category: target.category,
+          subcategory: target.subcategory,
+          color: target.color,
+          isLearned: true,
+          learnedPhrase: phrase,
+          correctText
+        };
+        showToast(`🧠 「${phrase}」を学習しました`);
+        executeVoiceSave();
+      });
+    }
+
+    if ($('#btn-voice-dict-toggle')) {
+      $('#btn-voice-dict-toggle').addEventListener('click', () => {
+        clearVoiceAutoTimer();
+        updateVoiceDictUI();
+        if ($('#voice-dict-list')) $('#voice-dict-list').classList.toggle('hidden');
+      });
+    }
+
+    if ($('#voice-dict-list')) {
+      $('#voice-dict-list').addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('.voice-dict-del-btn');
+        if (!delBtn) return;
+        const idx = parseInt(delBtn.dataset.dictIdx, 10);
+        if (isNaN(idx)) return;
+        const nextList = customVoiceDict.filter((_, i) => i !== idx);
+        await saveCustomVoiceDict(nextList);
+        showToast('学習済み用語を削除しました');
       });
     }
 
