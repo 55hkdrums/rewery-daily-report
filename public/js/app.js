@@ -2404,6 +2404,17 @@
         return;
       }
       listEl.innerHTML = customVoiceDict.map((item, idx) => {
+        if (item.isCommon) {
+          return `
+            <div class="voice-dict-item">
+              <div class="voice-dict-item-text">
+                <strong>🌐 「${item.phrase}」</strong> → <strong>「${item.correctText || item.phrase}」</strong>
+                <span class="voice-dict-item-sub">共通言語（どの項目でも自動修正）</span>
+              </div>
+              <button type="button" class="voice-dict-del-btn" data-dict-idx="${idx}">削除</button>
+            </div>
+          `;
+        }
         const replaceInfo = item.correctText ? `（メモ表記→ ${item.correctText}）` : '';
         return `
           <div class="voice-dict-item">
@@ -2415,6 +2426,25 @@
           </div>
         `;
       }).join('');
+    }
+
+    function applyCommonVoiceDict(text) {
+      let result = text || '';
+      if (!result) return result;
+      customVoiceDict.forEach(entry => {
+        if (!entry.isCommon || !entry.phrase || !entry.correctText) return;
+        if (result.includes(entry.phrase)) {
+          result = result.split(entry.phrase).join(entry.correctText);
+        } else {
+          // カタカナ・ひらがな・全角半角の違いを吸収した一致も置換
+          const normResult = normalizeVoiceText(result);
+          const normPhrase = normalizeVoiceText(entry.phrase);
+          if (normPhrase && normResult === normPhrase) {
+            result = entry.correctText;
+          }
+        }
+      });
+      return result;
     }
 
     function updateVoiceDictUI() {
@@ -2508,11 +2538,14 @@
     function populateVoiceLearnTargets(selectEl) {
       const sel = selectEl || $('#voice-learn-target');
       if (!sel) return;
-      const opts = [];
+      const commonVal = JSON.stringify({ isCommon: true, category: '共通言語', subcategory: '表記修正のみ', color: '#64b5f6' });
+      const opts = [
+        `<option value='${commonVal.replace(/'/g, '&#39;')}'>🌐 共通言語（項目固定なし・どこでも表記修正）</option>`
+      ];
       CATEGORIES.forEach(cat => {
         cat.items.forEach(item => {
           const label = typeof item === 'string' ? item : item.name;
-          const val = JSON.stringify({ category: cat.name, subcategory: label, color: cat.color });
+          const val = JSON.stringify({ isCommon: false, category: cat.name, subcategory: label, color: cat.color });
           opts.push(`<option value='${val.replace(/'/g, '&#39;')}'>${cat.icon} ${cat.name} - ${label}</option>`);
         });
       });
@@ -2545,7 +2578,9 @@
     loadVoicePendingTerms();
 
     function rankVoiceCandidates(texts) {
-      const altList = Array.isArray(texts) ? texts : [texts];
+      const rawAltList = Array.isArray(texts) ? texts : [texts];
+      // まず共通言語の置換を全候補に適用してから項目判別を行う
+      const altList = rawAltList.map(t => applyCommonVoiceDict((t || '').trim()));
       const primaryText = (altList[0] || '').trim();
       const allNorm = altList.map(t => normalizeVoiceText(t));
 
@@ -2563,8 +2598,9 @@
 
       const scored = [];
 
-      // 1) ユーザー学習済み用語辞書を最優先で評価（スコア 300+）
+      // 1) ユーザー学習済み用語辞書（項目紐付けあり）を最優先で評価（スコア 300+）
       customVoiceDict.forEach(entry => {
+        if (entry.isCommon) return;
         const nk = normalizeVoiceText(entry.phrase);
         if (!nk) return;
         let hitIdx = -1;
@@ -2832,7 +2868,9 @@
         showToast('音声または文字が入力されていません');
         return;
       }
-      // 学習辞書の正しい表記が設定されていればメモ内の誤変換語を自動置換
+      // まず共通言語の表記置換を適用
+      rawText = applyCommonVoiceDict(rawText);
+      // 項目紐付け学習辞書の正しい表記が設定されていればメモ内の誤変換語を自動置換
       if (voiceSelectedCand.correctText && voiceSelectedCand.learnedPhrase) {
         if (rawText.includes(voiceSelectedCand.learnedPhrase)) {
           rawText = rawText.split(voiceSelectedCand.learnedPhrase).join(voiceSelectedCand.correctText);
@@ -3066,10 +3104,15 @@
           showToast('誘導先の項目を選択してください');
           return;
         }
+        if (target.isCommon && !correctText) {
+          showToast('共通言語の場合は「正しい表記」を入力してください');
+          return;
+        }
         const normPhrase = normalizeVoiceText(phrase);
         const filtered = customVoiceDict.filter(item => normalizeVoiceText(item.phrase) !== normPhrase);
         const newEntry = {
           phrase,
+          isCommon: !!target.isCommon,
           category: target.category,
           subcategory: target.subcategory,
           color: target.color,
@@ -3138,25 +3181,38 @@
           showToast('誘導先の項目を選択してください');
           return;
         }
+        if (target.isCommon && !correctText) {
+          showToast('共通言語の場合は「正しい表記」を入力してください');
+          return;
+        }
         const normPhrase = normalizeVoiceText(phrase);
         const filtered = customVoiceDict.filter(item => normalizeVoiceText(item.phrase) !== normPhrase);
         const newEntry = {
           phrase,
+          isCommon: !!target.isCommon,
           category: target.category,
           subcategory: target.subcategory,
           color: target.color,
           correctText
         };
         await saveCustomVoiceDict([newEntry, ...filtered]);
-        voiceSelectedCand = {
-          category: target.category,
-          subcategory: target.subcategory,
-          color: target.color,
-          isLearned: true,
-          learnedPhrase: phrase,
-          correctText
-        };
-        showToast(`🧠 「${phrase}」を学習しました`);
+        if (target.isCommon) {
+          const fallbackVal = $('#voice-fallback-input') ? $('#voice-fallback-input').value.trim() : '';
+          const curAlts = fallbackVal ? [fallbackVal] : voiceCurrentAlts;
+          const reParsed = rankVoiceCandidates(curAlts);
+          voiceSelectedCand = reParsed.candidates[0];
+          showToast(`🌐 共通言語「${phrase} → ${correctText}」を学習しました`);
+        } else {
+          voiceSelectedCand = {
+            category: target.category,
+            subcategory: target.subcategory,
+            color: target.color,
+            isLearned: true,
+            learnedPhrase: phrase,
+            correctText
+          };
+          showToast(`🧠 「${phrase}」を学習しました`);
+        }
         executeVoiceSave();
       });
     }
