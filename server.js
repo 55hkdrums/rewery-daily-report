@@ -438,6 +438,29 @@ app.post('/api/settings/transfer-days', async (req, res) => {
   }
 });
 
+// 音声認識カスタム用語辞書の取得
+app.get('/api/settings/voice-dict', async (req, res) => {
+  try {
+    const setting = await queryOne("SELECT value FROM app_settings WHERE key = 'voice_custom_dict'");
+    const items = setting && setting.value ? JSON.parse(setting.value) : [];
+    res.json({ success: true, items: Array.isArray(items) ? items : [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 音声認識カスタム用語辞書の保存
+app.post('/api/settings/voice-dict', async (req, res) => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items)) return res.status(400).json({ success: false, error: 'items array required' });
+    await execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('voice_custom_dict', ?)", [JSON.stringify(items)]);
+    res.json({ success: true, items });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
