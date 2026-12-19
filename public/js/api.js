@@ -107,6 +107,14 @@ const API = {
     return this.request('POST', '/api/settings/transfer-days', { value });
   },
 
+  getVoiceDict() {
+    return this.request('GET', '/api/settings/voice-dict');
+  },
+
+  saveVoiceDict(items) {
+    return this.request('POST', '/api/settings/voice-dict', { items });
+  },
+
   getReleases() {
     return this.request('GET', '/api/releases');
   },
