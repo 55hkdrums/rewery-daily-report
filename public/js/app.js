@@ -139,8 +139,68 @@
     }
   }
 
+  // ===== Hard Refresh & Idle Auto-Reset (5 min) =====
+  const IDLE_RESET_MS = 5 * 60 * 1000; // 5分
+  let lastActivityAt = Date.now();
+  let idleResetTimer = null;
+
+  function hardRefreshApp() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('_fresh', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch (e) {
+      window.location.reload();
+    }
+  }
+
+  function scheduleIdleReset() {
+    lastActivityAt = Date.now();
+    if (idleResetTimer) clearTimeout(idleResetTimer);
+    idleResetTimer = setTimeout(() => {
+      // 5分間無操作が続いたら、キャッシュ回避の完全リフレッシュで音声セッション等を初期化
+      try { window.close(); } catch (e) { /* ブラウザ仕様で閉じられない場合は下でリフレッシュ */ }
+      hardRefreshApp();
+    }, IDLE_RESET_MS);
+  }
+
+  function setupIdleAndVisibilityReset() {
+    // URLに付与された一時パラメータ _fresh を表示上きれいに消す
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('_fresh')) {
+        url.searchParams.delete('_fresh');
+        const cleanUrl = url.pathname + (url.search || '') + (url.hash || '');
+        window.history.replaceState(null, '', cleanUrl);
+      }
+    } catch (e) { /* ignore */ }
+
+    const activityEvents = ['touchstart', 'click', 'keydown', 'input', 'scroll'];
+    activityEvents.forEach(ev => {
+      window.addEventListener(ev, scheduleIdleReset, { passive: true });
+    });
+    scheduleIdleReset();
+
+    // バックグラウンドから戻った時、5分以上経っていたら自動で完全リフレッシュ
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (Date.now() - lastActivityAt >= IDLE_RESET_MS) {
+          hardRefreshApp();
+        }
+      }
+    });
+
+    // ブラウザのbfcache（戻るキャッシュ）から復元された場合も完全リフレッシュ
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        hardRefreshApp();
+      }
+    });
+  }
+
   // ===== Init =====
   function init() {
+    setupIdleAndVisibilityReset();
     loadCategoryOrder();
     renderCategoryGrid();
     updateClock();
@@ -2573,10 +2633,10 @@
       teardownVoiceRecognition(false);
       $('#voice-modal').classList.add('hidden');
       $('#voice-pulse-wrap').classList.add('stopped');
-      // スマホブラウザのWeb Speech API 2回目無反応バグを回避するためセッションを自動リセット
+      // スマホブラウザのWeb Speech API 2回目無反応バグを回避するためキャッシュ回避の完全リフレッシュ
       if (reloadIfUsed && voiceUsedSpeechApi) {
         setTimeout(() => {
-          window.location.reload();
+          hardRefreshApp();
         }, 120);
       }
     }
@@ -2608,7 +2668,7 @@
           const msg = `🎤 ${cand.category} - ${cand.subcategory} (${meta.startTime}〜)`;
           if (shouldResetVoiceSession) {
             try { sessionStorage.setItem('brewery_pending_toast', msg); } catch (e) { /* ignore */ }
-            window.location.reload();
+            hardRefreshApp();
             return;
           }
           showToast(msg);
