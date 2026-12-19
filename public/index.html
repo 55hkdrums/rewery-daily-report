@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261219">
+  <link rel="stylesheet" href="css/style.css?v=20261219b">
 </head>
 <body>
   <div id="app">
@@ -404,10 +404,25 @@
           <div class="voice-detected-label">判別結果（タップで変更可）</div>
           <div id="voice-candidates" class="voice-candidates"></div>
           <div id="voice-meta-info" class="voice-meta-info"></div>
+          <button id="btn-voice-learn-open" class="voice-learn-open-btn" type="button">🧠 違う項目？この言葉を学習させる</button>
+        </div>
+        <div id="voice-learn-panel" class="voice-learn-panel hidden">
+          <div class="voice-learn-title">🧠 用語を学習（次回から最優先で判別）</div>
+          <label class="voice-learn-label" for="voice-learn-phrase">認識された言葉（学習するキーワード）</label>
+          <input type="text" id="voice-learn-phrase" class="voice-learn-input" placeholder="例: 1000枚、で工事 など">
+          <label class="voice-learn-label" for="voice-learn-target">誘導先の項目</label>
+          <select id="voice-learn-target" class="voice-learn-select"></select>
+          <label class="voice-learn-label" for="voice-learn-correct">正しい表記（任意・メモを自動修正）</label>
+          <input type="text" id="voice-learn-correct" class="voice-learn-input" placeholder="例: 洗米（空欄なら元の文章のまま）">
+          <button id="btn-voice-learn-save" class="voice-learn-save-btn" type="button">💾 学習してこのまま登録する</button>
         </div>
         <div id="voice-fallback-wrap" class="voice-fallback-wrap">
           <input type="text" id="voice-fallback-input" class="time-input" placeholder="キーボードの🎤ボタンや文字入力もOK..." style="font-size:0.9rem;">
         </div>
+        <div class="voice-dict-bar">
+          <button id="btn-voice-dict-toggle" class="voice-dict-toggle-btn" type="button">📖 学習済み用語 (<span id="voice-dict-count">0</span>件)</button>
+        </div>
+        <div id="voice-dict-list" class="voice-dict-list hidden"></div>
         <p class="voice-perm-hint">💡 毎回許可が出る場合は、ブラウザのサイト設定でマイクを「許可」にしてください</p>
         <div class="confirm-actions" style="margin-top: 12px;">
           <button id="btn-voice-cancel" class="confirm-btn confirm-cancel" type="button">キャンセル</button>
@@ -422,8 +437,8 @@
     </div>
   </div>
 
-  <script src="js/api.js?v=20261219"></script>
-  <script src="js/charts.js?v=20261219"></script>
-  <script src="js/app.js?v=20261219"></script>
+  <script src="js/api.js?v=20261219b"></script>
+  <script src="js/charts.js?v=20261219b"></script>
+  <script src="js/app.js?v=20261219b"></script>
 </body>
 </html>
