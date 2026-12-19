@@ -227,16 +227,21 @@ input { font-family: inherit; }
 }
 
 /* ===== Voice Quick Record ===== */
-.voice-record-btn {
-  width: 100%;
+.voice-action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
   margin-top: 12px;
   margin-bottom: 10px;
-  padding: 14px 16px;
+}
+.voice-record-btn {
+  flex: 1;
+  padding: 14px 12px;
   border-radius: 14px;
   background: linear-gradient(135deg, rgba(239, 83, 80, 0.22), rgba(171, 71, 188, 0.22));
   border: 1.5px solid rgba(239, 83, 80, 0.45);
   color: #fff;
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -249,7 +254,129 @@ input { font-family: inherit; }
   transform: scale(0.97);
   background: linear-gradient(135deg, rgba(239, 83, 80, 0.34), rgba(171, 71, 188, 0.34));
 }
+.voice-dict-open-btn {
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 193, 7, 0.14);
+  border: 1.5px solid rgba(255, 193, 7, 0.4);
+  color: #ffd54f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 68px;
+  transition: var(--transition);
+}
+.voice-dict-open-btn:active { transform: scale(0.95); }
+.voice-dict-open-icon { font-size: 1.1rem; line-height: 1; }
+.voice-dict-open-label { font-size: 0.65rem; font-weight: 700; white-space: nowrap; }
 .voice-mic-icon { font-size: 1.2rem; }
+
+/* ===== Voice Pending Terms Reminder (Main Screen) ===== */
+.voice-pending-section {
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(255, 152, 0, 0.45);
+  background: rgba(255, 152, 0, 0.09);
+  padding: 11px 12px;
+  animation: fadeIn 0.25s ease;
+}
+.voice-pending-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.voice-pending-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #ffb74d;
+}
+.voice-pending-add-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 183, 77, 0.2);
+  color: #ffe082;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 183, 77, 0.35);
+}
+.voice-pending-add-btn:active { transform: scale(0.95); }
+.voice-pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.voice-pending-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255, 183, 77, 0.3);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.voice-pending-card:active { transform: scale(0.98); background: var(--bg-elevated); }
+.voice-pending-card-info {
+  flex: 1;
+  min-width: 0;
+}
+.voice-pending-phrase {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.voice-pending-sub {
+  font-size: 0.7rem;
+  color: #ffb74d;
+  margin-top: 2px;
+}
+.voice-pending-dismiss {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.voice-learn-action-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.voice-defer-btn {
+  flex: 1.4;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: rgba(255, 152, 0, 0.18);
+  border: 1px solid rgba(255, 152, 0, 0.45);
+  color: #ffcc80;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+  transition: var(--transition);
+}
+.voice-defer-btn:active { transform: scale(0.97); }
+.manual-dict-section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+}
 
 .voice-modal {
   position: fixed;
@@ -390,14 +517,13 @@ input { font-family: inherit; }
   line-height: 1.35;
 }
 .voice-learn-open-btn {
-  width: 100%;
-  margin-top: 8px;
-  padding: 8px 10px;
+  flex: 1;
+  padding: 8px 6px;
   border-radius: 8px;
   background: rgba(255, 193, 7, 0.14);
   border: 1px solid rgba(255, 193, 7, 0.4);
   color: #ffd54f;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-align: center;
   transition: var(--transition);
