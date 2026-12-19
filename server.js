@@ -461,6 +461,29 @@ app.post('/api/settings/voice-dict', async (req, res) => {
   }
 });
 
+// 音声認識「あとで登録」未登録用語リストの取得
+app.get('/api/settings/voice-pending', async (req, res) => {
+  try {
+    const setting = await queryOne("SELECT value FROM app_settings WHERE key = 'voice_pending_terms'");
+    const items = setting && setting.value ? JSON.parse(setting.value) : [];
+    res.json({ success: true, items: Array.isArray(items) ? items : [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 音声認識「あとで登録」未登録用語リストの保存
+app.post('/api/settings/voice-pending', async (req, res) => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items)) return res.status(400).json({ success: false, error: 'items array required' });
+    await execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('voice_pending_terms', ?)", [JSON.stringify(items)]);
+    res.json({ success: true, items });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
