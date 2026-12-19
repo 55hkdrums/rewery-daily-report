@@ -15,7 +15,7 @@
       items: ['洗米', '蒸し米', '引き込み', '盛り', '出麹', '仕込み', '掛け米', '上槽']
     },
     {
-      name: '出荷対応', icon: '🚚', colorClass: 'card-ship', color: '#a3ff5c',
+      name: '出荷', icon: '🚚', colorClass: 'card-ship', color: '#a3ff5c',
       neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
       items: [
         '朝一出荷対応',
@@ -34,7 +34,7 @@
       hasNoteInput: true
     },
     {
-      name: '詰め作業', icon: '🫙', colorClass: 'card-fill', color: '#5ce1ff',
+      name: '詰め', icon: '🫙', colorClass: 'card-fill', color: '#5ce1ff',
       neonSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v4l-3 3.5V19a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9.5L14 6V2"/><path d="M7 13h10"/><circle cx="12" cy="16.5" r="1.5"/></svg>',
       items: ['缶ビール', '瓶ビール', 'ビールPET', '日本酒'],
       hasNoteInput: true
@@ -86,8 +86,13 @@
       if (!Array.isArray(orderNames)) return;
       const byName = new Map(CATEGORIES.map(c => [c.name, c]));
       const reordered = [];
+      const CATEGORY_NAME_MIGRATION = {
+        'ビール仕込み補助': 'ビール仕込み',
+        '出荷対応': '出荷',
+        '詰め作業': '詰め'
+      };
       orderNames.forEach(rawName => {
-        const name = rawName === 'ビール仕込み補助' ? 'ビール仕込み' : rawName;
+        const name = CATEGORY_NAME_MIGRATION[rawName] || rawName;
         if (byName.has(name)) {
           reordered.push(byName.get(name));
           byName.delete(name);
@@ -146,10 +151,11 @@
     }
   }
 
-  // ===== Hard Refresh & Idle Auto-Reset (5 min) =====
+  // ===== Hard Refresh & Idle Auto-Reset (5 min, One-Shot Only) =====
   const IDLE_RESET_MS = 5 * 60 * 1000; // 5分
   let lastActivityAt = Date.now();
   let idleResetTimer = null;
+  let hasUserInteracted = false;
 
   function hardRefreshApp() {
     try {
@@ -162,11 +168,15 @@
   }
 
   function scheduleIdleReset() {
+    hasUserInteracted = true;
     lastActivityAt = Date.now();
     if (idleResetTimer) clearTimeout(idleResetTimer);
     idleResetTimer = setTimeout(() => {
-      // 5分間無操作が続いたら、キャッシュ回避の完全リフレッシュで音声セッション等を初期化
-      try { window.close(); } catch (e) { /* ブラウザ仕様で閉じられない場合は下でリフレッシュ */ }
+      idleResetTimer = null;
+      if (!hasUserInteracted) return;
+      hasUserInteracted = false;
+      // 5分間無操作が続いたら1回だけリセットし、リフレッシュ後は次の操作までタイマーを起動しない（無駄な通信ゼロ）
+      try { window.close(); } catch (e) { /* ブラウザ仕様で閉じられない場合は下で1回だけリフレッシュ */ }
       hardRefreshApp();
     }, IDLE_RESET_MS);
   }
@@ -182,16 +192,17 @@
       }
     } catch (e) { /* ignore */ }
 
+    // 重要: ユーザーが実際に操作した時だけ5分タイマーを開始する（未操作のまま5分おきに繰り返さない）
     const activityEvents = ['touchstart', 'click', 'keydown', 'input', 'scroll'];
     activityEvents.forEach(ev => {
       window.addEventListener(ev, scheduleIdleReset, { passive: true });
     });
-    scheduleIdleReset();
 
-    // バックグラウンドから戻った時、5分以上経っていたら自動で完全リフレッシュ
+    // バックグラウンドから戻った時、直前に操作していて5分以上経っていた場合のみ1回リフレッシュ
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        if (Date.now() - lastActivityAt >= IDLE_RESET_MS) {
+        if (hasUserInteracted && Date.now() - lastActivityAt >= IDLE_RESET_MS) {
+          hasUserInteracted = false;
           hardRefreshApp();
         }
       }
@@ -2276,57 +2287,57 @@
         combos: [[['もろみ', 'さけ', '酒', '日本酒'], ['しぼ', '搾', '絞']]]
       },
 
-      // 出荷対応
+      // 出荷
       {
-        category: '出荷対応', subcategory: '朝一出荷対応', color: '#8bc34a',
+        category: '出荷', subcategory: '朝一出荷対応', color: '#a3ff5c',
         keys: ['朝一出荷対応', '朝一出荷', '朝一', 'あさいち', '朝1', '朝いち', 'デリコ', 'でりこ', '朝一番'],
         combos: [[['朝', 'あさ', '早朝'], ['出荷', 'しゅっか', '発送', 'はっそう', '荷物']]]
       },
       {
-        category: '出荷対応', subcategory: '県販・個人出荷対応', color: '#8bc34a', isAreaShip: true,
+        category: '出荷', subcategory: '県販・個人出荷対応', color: '#a3ff5c', isAreaShip: true,
         keys: ['県販・個人出荷対応', '県販出荷', '個人出荷', '県販', 'けんぱん', '検番', '県板', '乾パン', '建販', '個人', 'こじん', '個人発送', '通販出荷', '宅急便', '宅配'],
         combos: [[['出荷', 'しゅっか', '発送', 'はっそう', '梱包', 'こんぽう', '送り'], ['けんぱん', '県販', '個人', 'こじん', 'お客']]]
       },
       {
-        category: '出荷対応', subcategory: '配達', color: '#8bc34a',
+        category: '出荷', subcategory: '配達', color: '#a3ff5c',
         keys: ['配達', 'はいたつ', '配送', 'はいそう', '届け', 'とどけ', '納品', 'のうひん', 'もっていく', '持っていく'],
         combos: [[['車', 'くるま', 'トラック', '軽トラ', '店', 'みせ'], ['とどけ', '届', '配達', 'はいたつ', '納品']]]
       },
 
       // 在庫作り
       {
-        category: '在庫作り', subcategory: 'ラベル貼り', color: '#9e9e9e',
+        category: '在庫作り', subcategory: 'ラベル貼り', color: '#c792ff',
         keys: ['ラベル貼り', 'らべるはり', 'ラベル', 'らべる', 'シール貼り', 'しーるはり', 'ラベルつけ'],
         combos: [[['らべる', 'ラベル', 'しーる', 'シール'], ['は', '貼', 'つけ', '付']]]
       },
       {
-        category: '在庫作り', subcategory: '箱詰め作業', color: '#9e9e9e',
+        category: '在庫作り', subcategory: '箱詰め作業', color: '#c792ff',
         keys: ['箱詰め作業', '箱詰め', 'はこづめ', '箱詰', 'はこつめ', '箱作り', 'はこづくり', 'だんぼーる', '段ボール'],
         combos: [[['はこ', '箱', 'けーす', 'ケース', '段ボール'], ['つ', '詰', 'つく', '作', 'おる', '折']]]
       },
       {
-        category: '在庫作り', subcategory: 'その他', color: '#9e9e9e',
+        category: '在庫作り', subcategory: 'その他', color: '#c792ff',
         keys: ['在庫作り', 'ざいこづくり', '在庫', 'ざいこ', '商品準備']
       },
 
-      // 詰め作業
+      // 詰め
       {
-        category: '詰め作業', subcategory: '缶ビール', color: '#42a5f5',
+        category: '詰め', subcategory: '缶ビール', color: '#5ce1ff',
         keys: ['缶ビール', 'かんびーる', '缶詰め', '缶詰', 'かんづめ', 'かんつめ', '缶の詰め', 'かんびーるつめ', 'かん'],
         combos: [[['かん', '缶'], ['つめ', '詰', 'びーる', 'ビール']]]
       },
       {
-        category: '詰め作業', subcategory: '瓶ビール', color: '#42a5f5',
+        category: '詰め', subcategory: '瓶ビール', color: '#5ce1ff',
         keys: ['瓶ビール', 'びんびーる', '瓶詰め', '瓶詰', 'びんづめ', 'びんつめ', '瓶の詰め', 'びんびーるつめ', '洗瓶', 'せんびん'],
         combos: [[['びん', '瓶'], ['つめ', '詰', 'びーる', 'ビール', 'あら', '洗']]]
       },
       {
-        category: '詰め作業', subcategory: 'ビールPET', color: '#42a5f5',
+        category: '詰め', subcategory: 'ビールPET', color: '#5ce1ff',
         keys: ['ビールpet', 'ぺっとぼとる', 'ペットボトル', 'ぺっと', 'pet詰め', 'petつめ'],
         combos: [[['ぺっと', 'pet'], ['つめ', '詰', 'びーる', 'ビール']]]
       },
       {
-        category: '詰め作業', subcategory: '日本酒', color: '#42a5f5',
+        category: '詰め', subcategory: '日本酒', color: '#5ce1ff',
         keys: ['日本酒詰め', '日本酒の詰め', '一升瓶', 'いっしょうびん', '四合瓶', 'しごうびん', '720ml', '300ml', '1.8l', '酒詰め'],
         combos: [[['日本酒', 'にほんしゅ', 'お酒', 'おさけ', '一升', '四合'], ['つめ', '詰', 'びんづめ', '瓶詰']]]
       },
