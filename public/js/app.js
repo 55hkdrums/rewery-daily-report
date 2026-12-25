@@ -2427,23 +2427,24 @@
         return;
       }
       listEl.innerHTML = customVoiceDict.map((item, idx) => {
+        const displayTerm = item.correctText || item.phrase;
+        const aliasSub = (item.phrase && item.phrase !== displayTerm) ? `（認識パターン: ${item.phrase}）` : '';
         if (item.isCommon) {
           return `
             <div class="voice-dict-item">
               <div class="voice-dict-item-text">
-                <strong>🌐 「${item.phrase}」</strong> → <strong>「${item.correctText || item.phrase}」</strong>
-                <span class="voice-dict-item-sub">共通言語（どの項目でも自動修正）</span>
+                <strong>🌐 「${displayTerm}」</strong>
+                <span class="voice-dict-item-sub">共通言語・優先変換${aliasSub}</span>
               </div>
               <button type="button" class="voice-dict-del-btn" data-dict-idx="${idx}">削除</button>
             </div>
           `;
         }
-        const replaceInfo = item.correctText ? `（メモ表記→ ${item.correctText}）` : '';
         return `
           <div class="voice-dict-item">
             <div class="voice-dict-item-text">
-              <strong>「${item.phrase}」</strong> → ${item.category} - ${item.subcategory}
-              ${replaceInfo ? `<span class="voice-dict-item-sub">${replaceInfo}</span>` : ''}
+              <strong>「${displayTerm}」</strong> → ${item.category} - ${item.subcategory}
+              ${aliasSub ? `<span class="voice-dict-item-sub">${aliasSub}</span>` : ''}
             </div>
             <button type="button" class="voice-dict-del-btn" data-dict-idx="${idx}">削除</button>
           </div>
@@ -2451,23 +2452,143 @@
       }).join('');
     }
 
+    // 音の近さ（濁点・半濁点・小文字・長音・促音を統一）で比較するための正規化
+    const VOICED_TO_UNVOICED = {
+      'が':'か','ぎ':'き','ぐ':'く','げ':'け','ご':'こ',
+      'ざ':'さ','じ':'し','ず':'す','ぜ':'せ','ぞ':'そ',
+      'だ':'た','ぢ':'ち','づ':'つ','で':'て','ど':'と',
+      'ば':'は','び':'ひ','ぶ':'ふ','べ':'へ','ぼ':'ほ',
+      'ぱ':'は','ぴ':'ひ','ぷ':'ふ','ぺ':'へ','ぽ':'ほ',
+      'ぁ':'あ','ぃ':'い','ぅ':'う','ぇ':'え','ぉ':'お',
+      'ゃ':'や','ゅ':'ゆ','ょ':'よ','ゔ':'う'
+    };
+
+    function looseNormalizeVoice(str) {
+      return normalizeVoiceText(str)
+        .replace(/[ーっ]/g, '')
+        .split('')
+        .map(ch => VOICED_TO_UNVOICED[ch] || ch)
+        .join('');
+    }
+
+    function levenshteinDistance(a, b) {
+      if (a === b) return 0;
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      let prev = new Array(n + 1);
+      let curr = new Array(n + 1);
+      for (let j = 0; j <= n; j++) prev[j] = j;
+      for (let i = 1; i <= m; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        }
+        [prev, curr] = [curr, prev];
+      }
+      return prev[n];
+    }
+
+    function getEntryMatchKeys(entry) {
+      const keys = [];
+      const addKey = (s) => {
+        const t = (s || '').trim();
+        if (t && !keys.includes(t)) keys.push(t);
+      };
+      if (entry.phrase) {
+        entry.phrase.split(/[,、，\/]/).forEach(addKey);
+      }
+      if (entry.correctText) {
+        addKey(entry.correctText);
+      }
+      return keys;
+    }
+
+    // 発話テキストの中から登録キーワードに近いニュアンス（完全・正規化・音近傍・編集距離）の区間を探す
+    function findFuzzyMatchSpan(text, key) {
+      if (!text || !key) return null;
+      // 1) そのまま完全部分一致
+      const directIdx = text.indexOf(key);
+      if (directIdx !== -1) {
+        return { start: directIdx, end: directIdx + key.length, quality: 100 };
+      }
+
+      const normKey = normalizeVoiceText(key);
+      const looseKey = looseNormalizeVoice(key);
+      if (!normKey) return null;
+
+      // 2) 文字ごとのスライディングウィンドウで正規化一致・音近傍一致・あいまい一致を判定
+      const minLen = Math.max(1, key.length - 1);
+      const maxLen = Math.min(text.length, key.length + 2);
+      let best = null;
+
+      for (let start = 0; start < text.length; start++) {
+        for (let len = minLen; len <= maxLen && start + len <= text.length; len++) {
+          const sub = text.slice(start, start + len);
+          const normSub = normalizeVoiceText(sub);
+          if (!normSub) continue;
+
+          // 正規化（ひらがな・カタカナ・全角半角）で完全一致
+          if (normSub === normKey) {
+            return { start, end: start + len, quality: 95 };
+          }
+
+          // 濁点・半濁点・長音ゆれを吸収した音近傍で完全一致（2文字以上）
+          const looseSub = looseNormalizeVoice(sub);
+          if (looseKey.length >= 2 && looseSub === looseKey) {
+            if (!best || best.quality < 90) {
+              best = { start, end: start + len, quality: 90 };
+            }
+            continue;
+          }
+
+          // 3文字以上は編集距離による近いニュアンス一致（類似度70%以上）
+          if (looseKey.length >= 3 && Math.abs(looseSub.length - looseKey.length) <= 1) {
+            const dist = levenshteinDistance(looseSub, looseKey);
+            const maxDist = looseKey.length >= 5 ? 2 : 1;
+            const maxL = Math.max(looseSub.length, looseKey.length);
+            const sim = 1 - dist / maxL;
+            if (dist <= maxDist && sim >= 0.7) {
+              const q = Math.round(60 + sim * 25);
+              if (!best || q > best.quality) {
+                best = { start, end: start + len, quality: q };
+              }
+            }
+          }
+        }
+      }
+      return best;
+    }
+
     function applyCommonVoiceDict(text) {
       let result = text || '';
-      if (!result) return result;
+      if (!result) return { text: result, matchedCount: 0 };
+      let matchedCount = 0;
+
       customVoiceDict.forEach(entry => {
-        if (!entry.isCommon || !entry.phrase || !entry.correctText) return;
-        if (result.includes(entry.phrase)) {
-          result = result.split(entry.phrase).join(entry.correctText);
-        } else {
-          // カタカナ・ひらがな・全角半角の違いを吸収した一致も置換
-          const normResult = normalizeVoiceText(result);
-          const normPhrase = normalizeVoiceText(entry.phrase);
-          if (normPhrase && normResult === normPhrase) {
-            result = entry.correctText;
+        const targetTerm = (entry.correctText || entry.phrase || '').trim();
+        if (!targetTerm) return;
+        // 共通言語、または正しい表記が指定されている項目ルールを優先適用
+        if (!entry.isCommon && !entry.correctText) return;
+
+        const keys = getEntryMatchKeys(entry);
+        // 長いキーワードから順にチェック
+        keys.sort((a, b) => b.length - a.length);
+
+        for (const k of keys) {
+          const span = findFuzzyMatchSpan(result, k);
+          if (span) {
+            const matchedText = result.slice(span.start, span.end);
+            if (matchedText !== targetTerm) {
+              result = result.slice(0, span.start) + targetTerm + result.slice(span.end);
+            }
+            matchedCount++;
+            break;
           }
         }
       });
-      return result;
+      return { text: result, matchedCount };
     }
 
     function updateVoiceDictUI() {
@@ -2588,8 +2709,7 @@
       updateVoiceDictUI();
       if ($('#voice-dict-modal')) $('#voice-dict-modal').classList.remove('hidden');
       setTimeout(() => {
-        if (prefillPhrase && $('#manual-learn-target')) $('#manual-learn-target').focus();
-        else if ($('#manual-learn-phrase')) $('#manual-learn-phrase').focus();
+        if ($('#manual-learn-correct')) $('#manual-learn-correct').focus();
       }, 100);
     }
 
@@ -2602,8 +2722,13 @@
 
     function rankVoiceCandidates(texts) {
       const rawAltList = Array.isArray(texts) ? texts : [texts];
-      // まず共通言語の置換を全候補に適用してから項目判別を行う
-      const altList = rawAltList.map(t => applyCommonVoiceDict((t || '').trim()));
+      // まず登録用語（共通言語・あいまい一致含む）を全候補に適用し、ヒットした候補を優先順位の先頭へ
+      const applied = rawAltList.map((t, idx) => {
+        const res = applyCommonVoiceDict((t || '').trim());
+        return { text: res.text, matchedCount: res.matchedCount, idx };
+      });
+      applied.sort((a, b) => (b.matchedCount - a.matchedCount) || (a.idx - b.idx));
+      const altList = applied.map(a => a.text);
       const primaryText = (altList[0] || '').trim();
       const allNorm = altList.map(t => normalizeVoiceText(t));
 
@@ -2621,18 +2746,23 @@
 
       const scored = [];
 
-      // 1) ユーザー学習済み用語辞書（項目紐付けあり）を最優先で評価（スコア 300+）
+      // 1) ユーザー学習済み用語辞書（項目紐付けあり）を最優先で評価（あいまい一致対応・スコア 300+）
       customVoiceDict.forEach(entry => {
         if (entry.isCommon) return;
-        const nk = normalizeVoiceText(entry.phrase);
-        if (!nk) return;
+        const keys = getEntryMatchKeys(entry);
+        let bestQuality = 0;
+        let matchedKeyLen = 0;
         let hitIdx = -1;
-        for (let idx = 0; idx < allNorm.length; idx++) {
-          if (allNorm[idx].includes(nk)) {
-            hitIdx = idx;
-            break;
+        keys.forEach(k => {
+          for (let idx = 0; idx < altList.length; idx++) {
+            const span = findFuzzyMatchSpan(altList[idx], k);
+            if (span && span.quality > bestQuality) {
+              bestQuality = span.quality;
+              matchedKeyLen = normalizeVoiceText(k).length;
+              hitIdx = idx;
+            }
           }
-        }
+        });
         if (hitIdx !== -1) {
           let sub = entry.subcategory;
           if (sub === '県販・個人出荷対応' && matchedAreas.length > 0) {
@@ -2642,7 +2772,7 @@
             category: entry.category,
             subcategory: sub,
             color: entry.color || '#e0e0e0',
-            score: 300 + nk.length * 10 - hitIdx * 5,
+            score: 300 + bestQuality + matchedKeyLen * 8 - hitIdx * 5,
             isLearned: true,
             learnedPhrase: entry.phrase,
             correctText: entry.correctText || ''
@@ -2891,8 +3021,8 @@
         showToast('音声または文字が入力されていません');
         return;
       }
-      // まず共通言語の表記置換を適用
-      rawText = applyCommonVoiceDict(rawText);
+      // まず登録用語（共通言語・あいまい一致含む）の表記置換を適用
+      rawText = applyCommonVoiceDict(rawText).text;
       // 項目紐付け学習辞書の正しい表記が設定されていればメモ内の誤変換語を自動置換
       if (voiceSelectedCand.correctText && voiceSelectedCand.learnedPhrase) {
         if (rawText.includes(voiceSelectedCand.learnedPhrase)) {
@@ -2935,6 +3065,14 @@
       const parsed = rankVoiceCandidates(texts);
       voiceParsedMeta = { coWorkers: parsed.coWorkers, startTime: parsed.startTime };
       voiceSelectedCand = parsed.candidates[0];
+      // 登録用語で自動修正された文章があれば表示にも即反映
+      if (parsed.primaryText) {
+        const boxEl = $('#voice-transcript-box');
+        if (boxEl) {
+          boxEl.textContent = parsed.primaryText;
+          boxEl.classList.add('has-text');
+        }
+      }
 
       const panel = $('#voice-result-panel');
       const candWrap = $('#voice-candidates');
@@ -3112,12 +3250,15 @@
     }
     if ($('#btn-manual-dict-save')) {
       $('#btn-manual-dict-save').addEventListener('click', async () => {
-        const phrase = $('#manual-learn-phrase') ? $('#manual-learn-phrase').value.trim() : '';
+        const rawPhrase = $('#manual-learn-phrase') ? $('#manual-learn-phrase').value.trim() : '';
         const targetRaw = $('#manual-learn-target') ? $('#manual-learn-target').value : '';
-        const correctText = $('#manual-learn-correct') ? $('#manual-learn-correct').value.trim() : '';
+        const rawCorrect = $('#manual-learn-correct') ? $('#manual-learn-correct').value.trim() : '';
         const pendingId = $('#manual-learn-pending-id') ? $('#manual-learn-pending-id').value : '';
-        if (!phrase) {
-          showToast('登録する言葉を入力してください');
+        // 用語だけ入力された場合は、その用語自体を登録・優先認識対象にする
+        const correctText = rawCorrect || rawPhrase;
+        const phrase = rawPhrase || rawCorrect;
+        if (!correctText) {
+          showToast('登録したい用語を入力してください');
           return;
         }
         let target;
@@ -3127,12 +3268,11 @@
           showToast('誘導先の項目を選択してください');
           return;
         }
-        if (target.isCommon && !correctText) {
-          showToast('共通言語の場合は「正しい表記」を入力してください');
-          return;
-        }
-        const normPhrase = normalizeVoiceText(phrase);
-        const filtered = customVoiceDict.filter(item => normalizeVoiceText(item.phrase) !== normPhrase);
+        const normKey = normalizeVoiceText(correctText);
+        const filtered = customVoiceDict.filter(item => {
+          const itemKey = normalizeVoiceText(item.correctText || item.phrase);
+          return itemKey !== normKey;
+        });
         const newEntry = {
           phrase,
           isCommon: !!target.isCommon,
@@ -3144,9 +3284,10 @@
         await saveCustomVoiceDict([newEntry, ...filtered]);
 
         // 未登録リマインドリストに該当項目があれば自動消去
+        const normPhrase = normalizeVoiceText(phrase);
         const nextPending = voicePendingTerms.filter(p => {
           if (pendingId && String(p.id) === String(pendingId)) return false;
-          if (normalizeVoiceText(p.phrase) === normPhrase) return false;
+          if (normalizeVoiceText(p.phrase) === normPhrase || normalizeVoiceText(p.phrase) === normKey) return false;
           return true;
         });
         if (nextPending.length !== voicePendingTerms.length) {
@@ -3156,7 +3297,7 @@
         if ($('#manual-learn-phrase')) $('#manual-learn-phrase').value = '';
         if ($('#manual-learn-correct')) $('#manual-learn-correct').value = '';
         if ($('#manual-learn-pending-id')) $('#manual-learn-pending-id').value = '';
-        showToast(`🧠 「${phrase}」を登録しました！`);
+        showToast(target.isCommon ? `🌐 共通言語「${correctText}」を登録しました！` : `🧠 「${correctText}」を登録しました！`);
       });
     }
     if ($('#manual-dict-list')) {
@@ -3190,11 +3331,13 @@
     if ($('#btn-voice-learn-save')) {
       $('#btn-voice-learn-save').addEventListener('click', async () => {
         clearVoiceAutoTimer();
-        const phrase = $('#voice-learn-phrase') ? $('#voice-learn-phrase').value.trim() : '';
+        const rawPhrase = $('#voice-learn-phrase') ? $('#voice-learn-phrase').value.trim() : '';
         const targetRaw = $('#voice-learn-target') ? $('#voice-learn-target').value : '';
-        const correctText = $('#voice-learn-correct') ? $('#voice-learn-correct').value.trim() : '';
-        if (!phrase) {
-          showToast('学習する言葉を入力してください');
+        const rawCorrect = $('#voice-learn-correct') ? $('#voice-learn-correct').value.trim() : '';
+        const correctText = rawCorrect || rawPhrase;
+        const phrase = rawPhrase || rawCorrect;
+        if (!correctText) {
+          showToast('登録したい用語を入力してください');
           return;
         }
         let target;
@@ -3204,12 +3347,11 @@
           showToast('誘導先の項目を選択してください');
           return;
         }
-        if (target.isCommon && !correctText) {
-          showToast('共通言語の場合は「正しい表記」を入力してください');
-          return;
-        }
-        const normPhrase = normalizeVoiceText(phrase);
-        const filtered = customVoiceDict.filter(item => normalizeVoiceText(item.phrase) !== normPhrase);
+        const normKey = normalizeVoiceText(correctText);
+        const filtered = customVoiceDict.filter(item => {
+          const itemKey = normalizeVoiceText(item.correctText || item.phrase);
+          return itemKey !== normKey;
+        });
         const newEntry = {
           phrase,
           isCommon: !!target.isCommon,
@@ -3224,7 +3366,7 @@
           const curAlts = fallbackVal ? [fallbackVal] : voiceCurrentAlts;
           const reParsed = rankVoiceCandidates(curAlts);
           voiceSelectedCand = reParsed.candidates[0];
-          showToast(`🌐 共通言語「${phrase} → ${correctText}」を学習しました`);
+          showToast(`🌐 共通言語「${correctText}」を学習しました`);
         } else {
           voiceSelectedCand = {
             category: target.category,
@@ -3234,7 +3376,7 @@
             learnedPhrase: phrase,
             correctText
           };
-          showToast(`🧠 「${phrase}」を学習しました`);
+          showToast(`🧠 「${correctText}」を学習しました`);
         }
         executeVoiceSave();
       });
