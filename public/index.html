@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261219g">
+  <link rel="stylesheet" href="css/style.css?v=20261223">
 </head>
 <body>
   <div id="app">
@@ -430,13 +430,13 @@
           </div>
         </div>
         <div id="voice-learn-panel" class="voice-learn-panel hidden">
-          <div class="voice-learn-title">🧠 用語を学習（次回から最優先で判別）</div>
-          <label class="voice-learn-label" for="voice-learn-phrase">認識された言葉（学習するキーワード）</label>
-          <input type="text" id="voice-learn-phrase" class="voice-learn-input" placeholder="例: 1000枚、で工事 など">
+          <div class="voice-learn-title">🧠 用語を学習（次回から優先的に選択・変換）</div>
+          <label class="voice-learn-label" for="voice-learn-correct">登録したい正しい用語（例: ヤブタ、しらかば、洗米）</label>
+          <input type="text" id="voice-learn-correct" class="voice-learn-input" placeholder="例: ヤブタ、しらかば、洗米">
+          <label class="voice-learn-label" for="voice-learn-phrase">よみがな・誤変換パターン（任意・カンマ区切り可）</label>
+          <input type="text" id="voice-learn-phrase" class="voice-learn-input" placeholder="例: やぶた, 薮田（空欄でも近い音を自動認識）">
           <label class="voice-learn-label" for="voice-learn-target">誘導先の項目</label>
           <select id="voice-learn-target" class="voice-learn-select"></select>
-          <label class="voice-learn-label" for="voice-learn-correct">正しい表記（任意・メモを自動修正）</label>
-          <input type="text" id="voice-learn-correct" class="voice-learn-input" placeholder="例: 洗米（空欄なら元の文章のまま）">
           <button id="btn-voice-learn-save" class="voice-learn-save-btn" type="button">💾 学習してこのまま登録する</button>
         </div>
         <div id="voice-fallback-wrap" class="voice-fallback-wrap">
@@ -458,19 +458,19 @@
     <div id="voice-dict-modal" class="modal hidden">
       <div class="modal-backdrop voice-dict-modal-backdrop"></div>
       <div class="modal-content modal-content-scroll">
-        <h3 class="modal-title" id="voice-dict-modal-title">🧠 音声用語の手動登録・管理</h3>
+        <h3 class="modal-title" id="voice-dict-modal-title">🧠 音声用語の登録・管理</h3>
         <input type="hidden" id="manual-learn-pending-id">
         <div class="modal-field">
-          <label for="manual-learn-phrase">認識される言葉（誤字・専門用語）</label>
-          <input type="text" id="manual-learn-phrase" class="time-input" placeholder="例: 1000枚、で工事、ヤブタ など" style="font-size:0.95rem;">
+          <label for="manual-learn-correct">登録したい用語（これだけでも登録OK）</label>
+          <input type="text" id="manual-learn-correct" class="time-input" placeholder="例: ヤブタ、しらかば、アルクマ、上槽" style="font-size:0.95rem;">
+        </div>
+        <div class="modal-field">
+          <label for="manual-learn-phrase">よみがな・誤変換パターン（任意・カンマ区切り可）</label>
+          <input type="text" id="manual-learn-phrase" class="time-input" placeholder="例: やぶた, 薮田（空欄でも近い音を自動認識）" style="font-size:0.9rem;">
         </div>
         <div class="modal-field">
           <label for="manual-learn-target">誘導先の項目</label>
           <select id="manual-learn-target" class="voice-learn-select" style="padding:11px 12px; font-size:0.92rem;"></select>
-        </div>
-        <div class="modal-field">
-          <label for="manual-learn-correct">正しい表記（任意・メモを自動修正）</label>
-          <input type="text" id="manual-learn-correct" class="time-input" placeholder="例: 洗米（空欄でもOK）" style="font-size:0.95rem;">
         </div>
         <div class="modal-actions" style="margin-top: 12px; margin-bottom: 18px;">
           <button id="btn-manual-dict-close" class="modal-btn cancel" type="button">閉じる</button>
@@ -487,8 +487,8 @@
     </div>
   </div>
 
-  <script src="js/api.js?v=20261219g"></script>
-  <script src="js/charts.js?v=20261219g"></script>
-  <script src="js/app.js?v=20261219g"></script>
+  <script src="js/api.js?v=20261223"></script>
+  <script src="js/charts.js?v=20261223"></script>
+  <script src="js/app.js?v=20261223"></script>
 </body>
 </html>
